@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ammar Logistics System v7</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap');
+        
+        body { 
+            font-family: 'Tajawal', sans-serif; 
+            background: #ffffff; 
+            color: #1a202c; 
+            margin: 0;
+            overflow: hidden; 
+        }
+
+        /* Splash Screen - Blue Background for Intro */
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: #1e3a8a; 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease-in-out;
+        }
+
+        .ammar-text {
+            font-size: 5rem;
+            font-weight: 900;
+            color: #ffffff;
+            letter-spacing: 4px;
+            animation: fadeInOut 2s infinite alternate;
+        }
+
+        @keyframes fadeInOut {
+            from { opacity: 0.7; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Main Content */
+        #main-app { 
+            opacity: 0; 
+            visibility: hidden; 
+            transition: opacity 0.5s ease-in; 
+            background: #f8fafc;
+            min-height: 100vh;
+        }
+        
+        #main-app.show { opacity: 1; visibility: visible; }
+
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .nav-btn { transition: all 0.3s ease; border-right: 4px solid transparent; }
+        .nav-btn.active { background: #eff6ff; color: #2563eb; border-right-color: #2563eb; }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen">
+        <h1 class="ammar-text">AMMAR</h1>
+        <div class="mt-4 w-48 h-1 bg-white/20 rounded-full overflow-hidden">
+            <div id="loader" class="h-full bg-white transition-all duration-[4000ms] ease-linear" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="flex">
+            <aside class="w-64 h-screen sticky top-0 bg-white border-l border-gray-200 p-6 flex flex-col">
+                <div class="mb-10 text-center md:text-right">
+                    <h2 class="text-xl font-bold text-gray-800">لوجستيات عمار</h2>
+                    <p class="text-xs text-gray-500">نظام إدارة المخازن الاحترافي</p>
+                </div>
+                
+                <nav class="space-y-2 flex-grow">
+                    <button onclick="switchTab('dash')" id="btn-dash" class="nav-btn active w-full p-4 text-right font-bold flex items-center gap-3">📊 نظرة عامة</button>
+                    <button onclick="switchTab('entry')" id="btn-entry" class="nav-btn w-full p-4 text-right font-bold flex items-center gap-3">📥 تسجيل شحنة</button>
+                    <button onclick="switchTab('inv')" id="btn-inv" class="nav-btn w-full p-4 text-right font-bold flex items-center gap-3">📦 خريطة المخزن</button>
+                </nav>
+            </aside>
+
+            <main class="flex-1 p-8 overflow-y-auto">
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="card p-6">
+                        <p class="text-sm text-gray-500">إجمالي البضاعة</p>
+                        <h3 class="text-3xl font-bold text-blue-600" id="total-items">0</h3>
+                    </div>
+                    <div class="card p-6">
+                        <p class="text-sm text-gray-500">الأماكن الفارغة</p>
+                        <h3 class="text-3xl font-bold text-green-600" id="free-slots">32</h3>
+                    </div>
+                    <div class="card p-6">
+                        <p class="text-sm text-gray-500">نسبة الامتلاء</p>
+                        <h3 class="text-3xl font-bold text-orange-600" id="fill-percent">0%</h3>
+                    </div>
+                </div>
+
+                <section id="dash-section" class="space-y-6">
+                    <div class="card p-6 overflow-hidden">
+                        <h3 class="font-bold text-lg mb-4">أحدث العمليات المسجلة</h3>
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-gray-50 border-b border-gray-100 text-gray-600">
+                                <tr>
+                                    <th class="p-4">رقم الـ PO</th>
+                                    <th class="p-4">اسم الصنف</th>
+                                    <th class="p-4">المورد</th>
+                                    <th class="p-4">الرف</th>
+                                    <th class="p-4">الإجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-table-body">
+                                </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="entry-section" class="hidden max-w-2xl mx-auto">
+                    <div class="card p-8">
+                        <h3 class="font-bold text-xl mb-6">إدخال بيانات الشحنة الحقيقية</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-bold mb-2">رقم أمر الشراء (PO)</label>
+                                <input type="text" id="po-input" class="w-full p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold mb-2">اسم الصنف / المنتج</label>
+                                <input type="text" id="item-input" class="w-full p-3 border border-gray-300 rounded-lg outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold mb-2">المورد</label>
+                                <input type="text" id="supp-input" class="w-full p-3 border border-gray-300 rounded-lg outline-none">
+                            </div>
+                            <button onclick="handleEntry()" class="w-full bg-blue-600 text-white p-4 rounded-lg font-bold hover:bg-blue-700 transition shadow-lg">تأكيد التخزين في المخزن</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="inv-section" class="hidden">
+                    <div class="card p-8">
+                        <h3 class="font-bold text-lg mb-8">توزيع الخلايا (32 خلية تخزين)</h3>
+                        <div id="grid-map" class="grid grid-cols-4 md:grid-cols-8 gap-4">
+                            </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // الذاكرة الحقيقية للنظام
+        let warehouse = JSON.parse(localStorage.getItem('ammar_wms')) || Array(32).fill(null);
+
+        function updateStats() {
+            const occupiedCount = warehouse.filter(x => x !== null).length;
+            document.getElementById('total-items').innerText = occupiedCount;
+            document.getElementById('free-slots').innerText = 32 - occupiedCount;
+            document.getElementById('fill-percent').innerText = Math.round((occupiedCount / 32) * 100) + '%';
+            localStorage.setItem('ammar_wms', JSON.stringify(warehouse));
+            renderDashboard();
+        }
+
+        window.addEventListener('load', () => {
+            const loader = document.getElementById('loader');
+            const splash = document.getElementById('splash-screen');
+            const mainApp = document.getElementById('main-app');
+            
+            loader.style.width = '100%';
+            
+            setTimeout(() => {
+                splash.style.opacity = '0';
+                setTimeout(() => {
+                    splash.style.display = 'none';
+                    mainApp.classList.add('show');
+                    document.body.style.overflow = 'auto';
+                }, 800);
+            }, 4000); // 4 ثوانٍ للاستفتاح
+
+            updateStats();
+        });
+
+        function switchTab(tab) {
+            ['dash', 'entry', 'inv'].forEach(t => {
+                document.getElementById(t + '-section').classList.add('hidden');
+                document.getElementById('btn-' + t).classList.remove('active');
+            });
+            document.getElementById(tab + '-section').classList.remove('hidden');
+            document.getElementById('btn-' + tab).classList.add('active');
+            if(tab === 'inv') renderGrid();
+        }
+
+        function handleEntry() {
+            const po = document.getElementById('po-input').value;
+            const item = document.getElementById('item-input').value;
+            const supp = document.getElementById('supp-input').value;
+
+            if(!po || !item) return alert("أدخل البيانات الأساسية أولاً");
+
+            const emptyIndex = warehouse.indexOf(null);
+            if(emptyIndex === -1) return alert("المخزن ممتلئ!");
+
+            warehouse[emptyIndex] = { po, item, supp, date: new Date().toLocaleDateString() };
+            
+            document.getElementById('po-input').value = '';
+            document.getElementById('item-input').value = '';
+            document.getElementById('supp-input').value = '';
+
+            updateStats();
+            alert(`تم تخزين المنتج في الرف رقم ${emptyIndex + 1}`);
+            switchTab('dash');
+        }
+
+        function renderDashboard() {
+            const tbody = document.getElementById('recent-table-body');
+            const activeItems = warehouse.map((data, index) => ({...data, index})).filter(x => x.po);
+            
+            if(activeItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400 italic">لا توجد بضاعة مخزنة حالياً</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = activeItems.reverse().map(item => `
+                <tr class="border-b border-gray-50 hover:bg-gray-50 transition">
+                    <td class="p-4 font-mono font-bold">${item.po}</td>
+                    <td class="p-4">${item.item}</td>
+                    <td class="p-4 text-gray-500">${item.supp || '-'}</td>
+                    <td class="p-4"><span class="bg-blue-100 text-blue-600 px-3 py-1 rounded-full text-xs">رف ${item.index + 1}</span></td>
+                    <td class="p-4"><button onclick="removeItem(${item.index})" class="text-red-500 hover:underline">صرف</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderGrid() {
+            const container = document.getElementById('grid-map');
+            container.innerHTML = warehouse.map((item, i) => `
+                <div class="h-24 flex flex-col items-center justify-center border rounded-xl transition ${item ? 'bg-blue-50 border-blue-200 text-blue-600' : 'bg-white border-gray-100 text-gray-300'}">
+                    <span class="text-[10px] font-bold mb-1">${i + 1}</span>
+                    <span class="text-2xl">${item ? '📦' : '•'}</span>
+                </div>
+            `).join('');
+        }
+
+        function removeItem(i) {
+            if(confirm("هل تأكدت من صرف هذه الشحنة؟")) {
+                warehouse[i] = null;
+                updateStats();
+            }
+        }
+    </script>
+</body>
+</html>
